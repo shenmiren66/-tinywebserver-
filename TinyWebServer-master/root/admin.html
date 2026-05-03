@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>商户后台</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin:0; background:#111827; color:#e5e7eb; }
+        .wrap { max-width:1100px; margin:0 auto; padding:24px; }
+        .panel { background:#1f2937; border-radius:20px; padding:24px; margin-bottom:16px; }
+        .btn { display:inline-block; padding:10px 14px; border-radius:12px; background:#f59e0b; color:#111827; text-decoration:none; font-weight:700; margin-right:10px; border:none; cursor:pointer; }
+        input { padding:8px 10px; border-radius:10px; border:1px solid #374151; background:#0f172a; color:#fff; }
+        .form-row { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; align-items:center; }
+        .hint { margin-top:8px; color:#cbd5e1; }
+        code { background:#0f172a; padding:2px 6px; border-radius:6px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>商户管理界面</h1>
+    <div class="panel">
+        <h2>管理员密钥</h2>
+        <input id="token" type="password" placeholder="请输入管理员密钥" style="width:260px" />
+        <div class="hint">管理员密钥为 666666，输入正确后才能使用商户管理功能。</div>
+    </div>
+    <div class="panel">
+        <h2>订单管理</h2>
+        <button class="btn" onclick="loadOrders()">加载订单</button>
+        <div id="orders"></div>
+    </div>
+    <div class="panel">
+        <h2>菜品管理</h2>
+        <div class="form-row">
+            <input id="dishName" placeholder="菜品名称" />
+            <input id="dishPrice" type="number" min="0" step="0.01" placeholder="价格" />
+            <input id="dishCategory" type="number" min="1" value="1" placeholder="分类ID" />
+            <button class="btn" onclick="addDish()">添加菜品</button>
+            <button class="btn" onclick="loadDishes()">加载菜品</button>
+        </div>
+        <div class="hint">菜品会保存到本地菜单中，用户点菜界面刷新后即可看到。</div>
+        <div id="dishes"></div>
+    </div>
+    <div class="panel">
+        <h2>桌台管理</h2>
+        <button class="btn" onclick="loadTables()">加载桌台</button>
+        <div id="tables"></div>
+    </div>
+</div>
+<script>
+const ADMIN_TOKEN = '666666';
+const DEFAULT_DISHES = [
+  { id: 1, category_id: 1, name: '宫保鸡丁', price: 28.00, status: 1 },
+  { id: 2, category_id: 1, name: '鱼香肉丝', price: 26.00, status: 1 },
+  { id: 3, category_id: 2, name: '拍黄瓜', price: 12.00, status: 1 },
+  { id: 4, category_id: 3, name: '可乐', price: 5.00, status: 1 }
+];
+const token = () => document.getElementById('token').value.trim();
+function checkAdmin(){ if (token() !== ADMIN_TOKEN){ alert('管理员密钥错误，请输入 666666'); return false; } return true; }
+function renderOrder(o){
+  const items = (o.items||[]).map(it=>`<div class="panel" style="margin-top:8px;background:#0f172a">${it.name} x ${it.qty} = ￥${it.subtotal}</div>`).join('');
+  return `<div class="panel"><div><strong>订单号：</strong>${o.order_no}</div><div><strong>状态：</strong>${o.status}</div><div><strong>桌号：</strong>${o.table_no || ''}</div><div><strong>总价：</strong>￥${o.total}</div><button class="btn" style="margin-top:12px;margin-bottom:12px;background:#22c55e;color:#052e16" onclick="serveOrder('${o.order_no}')">出餐并清除订单</button><div style="margin-top:12px"><strong>订单明细：</strong></div>${items || '<div class="panel" style="margin-top:8px;background:#0f172a">暂无明细</div>'}</div>`;
+}
+function getOrders(){ try { return JSON.parse(localStorage.getItem('local_orders') || '[]'); } catch(e){ return []; } }
+function saveOrders(orders){ localStorage.setItem('local_orders', JSON.stringify(orders)); }
+function serveOrder(orderNo){
+  if (!confirm('确认该订单已出餐，并从订单列表中清除吗？')) return;
+  const orders = getOrders().filter(o => o.order_no !== orderNo);
+  saveOrders(orders);
+  loadOrders();
+}
+function loadOrders(){ if (!checkAdmin()) return; const orders = getOrders(); document.getElementById('orders').innerHTML = orders.length ? orders.map(renderOrder).join('') : '<div class="panel">暂无订单</div>'; }
+function getDishes(){
+  try {
+    const saved = JSON.parse(localStorage.getItem('admin_dishes') || '[]');
+    if (saved.length) return saved;
+  } catch(e){}
+  saveDishes(DEFAULT_DISHES);
+  return DEFAULT_DISHES;
+}
+function saveDishes(dishes){ localStorage.setItem('admin_dishes', JSON.stringify(dishes)); }
+function renderDish(dish){ return `<div class="panel"><strong>#${dish.id} ${dish.name}</strong><div>分类ID：${dish.category_id} / 价格：￥${Number(dish.price).toFixed(2)} / 状态：${dish.status}</div><button class="btn" style="margin-top:10px;background:#ef4444;color:#fff" onclick="deleteDish(${dish.id})">删除菜品</button></div>`; }
+function loadDishes(){ if (!checkAdmin()) return; const dishes = getDishes(); document.getElementById('dishes').innerHTML = dishes.length ? dishes.map(renderDish).join('') : '<div class="panel">暂无菜品，请先添加菜品</div>'; }
+function addDish(){
+  if (!checkAdmin()) return;
+  const name = document.getElementById('dishName').value.trim();
+  const price = Number(document.getElementById('dishPrice').value);
+  const categoryId = Number(document.getElementById('dishCategory').value || 1);
+  if (!name){ alert('请输入菜品名称'); return; }
+  if (!Number.isFinite(price) || price <= 0){ alert('请输入正确的菜品价格'); return; }
+  const dishes = getDishes();
+  const id = dishes.length ? Math.max(...dishes.map(d => Number(d.id) || 0)) + 1 : 1;
+  dishes.push({ id, category_id: categoryId, name, price, status: 1 });
+  saveDishes(dishes);
+  document.getElementById('dishName').value = '';
+  document.getElementById('dishPrice').value = '';
+  loadDishes();
+}
+function deleteDish(id){
+  if (!checkAdmin()) return;
+  if (!confirm('确认删除这个菜品吗？')) return;
+  const dishes = getDishes().filter(d => Number(d.id) !== Number(id));
+  saveDishes(dishes);
+  loadDishes();
+}
+async function loadTables(){ if (!checkAdmin()) return; try { const r = await fetch('/api/admin/tables?token=' + encodeURIComponent(token())); const d = await r.json(); document.getElementById('tables').innerHTML = (d.tables||[]).map(x=>`<div class="panel">${x.table_no} / ${x.status} / ${x.capacity}</div>`).join('') || '<div class="panel">暂无桌台</div>'; } catch(e){ document.getElementById('tables').innerHTML = '<div class="panel">加载桌台失败</div>'; } }
+</script>
+</body>
+</html>

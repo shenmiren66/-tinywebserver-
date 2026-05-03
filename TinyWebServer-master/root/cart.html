@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>购物车</title>
+    <style>
+        body{font-family:system-ui,sans-serif;margin:0;background:#f1f5f9;color:#0f172a}
+        .wrap{max-width:900px;margin:0 auto;padding:24px}
+        .card{background:#fff;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 10px 30px rgba(15,23,42,.08)}
+        .btn{display:inline-block;padding:12px 16px;border-radius:12px;background:#16a34a;color:#fff;text-decoration:none;font-weight:700;border:none;cursor:pointer}
+        .danger{background:#dc2626}
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>购物车</h1>
+    <div class="card">
+        <button class="btn" onclick="loadCart()">刷新购物车</button>
+        <button class="btn danger" onclick="clearCart()" style="margin-left:8px">清空购物车</button>
+        <a class="btn" href="/order.html" style="margin-left:8px;background:#0f766e">查看订单</a>
+        <a class="btn" href="/menu.html" style="margin-left:8px;background:#334155">返回点菜页</a>
+    </div>
+    <div id="items"></div>
+    <div class="card"><strong>合计：</strong><span id="total">0</span></div>
+    <div class="card">
+        <div style="margin-bottom:10px">
+            当前桌号：<strong id="tableLabel">1号桌</strong>
+        </div>
+        <button class="btn" onclick="createOrder()">提交订单</button>
+    </div>
+</div>
+<script>
+async function loadCart(){
+  const tableNo = localStorage.getItem('table_no') || '1';
+  document.getElementById('tableLabel').textContent = tableNo + '号桌';
+  const res = await fetch('/api/cart/list?user_id=1&table_no=' + encodeURIComponent(tableNo));
+  const data = await res.json();
+  document.getElementById('items').innerHTML = (data.items || []).map(i => `<div class="card">${i.name} x ${i.qty} = ￥${i.subtotal}</div>`).join('');
+  document.getElementById('total').textContent = data.total ?? 0;
+}
+async function createOrder(){
+  const table_no = localStorage.getItem('table_no') || '1';
+  const body = new URLSearchParams({table_no, user_id:1});
+  const res = await fetch('/api/order/create', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body});
+  const data = await res.json();
+  alert(data.order_no ? ('订单已提交：' + data.order_no) : '提交失败');
+  window.location.href = '/order.html';
+}
+async function clearCart(){
+  await fetch('/api/cart/clear?user_id=1', {method:'POST'});
+  loadCart();
+}
+loadCart();
+</script>
+</body>
+</html>

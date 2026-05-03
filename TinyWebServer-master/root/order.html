@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>订单</title>
+    <style>
+        body{font-family:system-ui,sans-serif;margin:0;background:#0b1220;color:#e2e8f0}
+        .wrap{max-width:900px;margin:0 auto;padding:24px}
+        .panel{background:#111827;border-radius:18px;padding:18px;margin-bottom:14px}
+        code{background:#0f172a;padding:2px 6px;border-radius:6px}
+        .btn{display:inline-block;padding:10px 14px;border-radius:12px;background:#2563eb;color:#fff;text-decoration:none;font-weight:700;border:none;cursor:pointer}
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>用户订单界面</h1>
+    <div class="panel">
+        <label>选择桌号：</label>
+        <select id="tableNo" onchange="changeTable()" style="padding:10px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff">
+            <option value="1">1号桌</option><option value="2">2号桌</option><option value="3">3号桌</option><option value="4">4号桌</option><option value="5">5号桌</option>
+            <option value="6">6号桌</option><option value="7">7号桌</option><option value="8">8号桌</option><option value="9">9号桌</option><option value="10">10号桌</option>
+        </select>
+        <button class="btn" onclick="loadOrders()" style="margin-left:8px">查看当前桌订单</button>
+        <button class="btn" onclick="goMenu()" style="margin-left:8px;background:#0f766e">返回点菜页</button>
+    </div>
+    <div class="panel">当前查看：<strong id="tableLabel">1号桌</strong></div>
+    <div id="orders"></div>
+    <div class="panel">这里只显示当前所选桌号的订单。切换桌号后会自动刷新对应订单。</div>
+</div>
+<script>
+function currentTable(){ return document.getElementById('tableNo').value || localStorage.getItem('table_no') || '1'; }
+function syncTable(){ const t = localStorage.getItem('table_no') || '1'; document.getElementById('tableNo').value = t; document.getElementById('tableLabel').textContent = t + '号桌'; }
+function changeTable(){ const t = currentTable(); localStorage.setItem('table_no', t); document.getElementById('tableLabel').textContent = t + '号桌'; loadOrders(); }
+function goMenu(){ const t = currentTable(); localStorage.setItem('table_no', t); window.location.href = '/menu.html'; }
+function getOrders(){ try { return JSON.parse(localStorage.getItem('local_orders') || '[]'); } catch(e){ return []; } }
+function renderOrder(order){ const items = (order.items || []).map(it => `<div class="panel" style="margin-top:8px;background:#0f172a">${it.name} x ${it.qty} = ￥${it.subtotal}</div>`).join(''); return `<div class="panel"><div><strong>订单ID：</strong>${order.id}</div><div><strong>订单号：</strong>${order.order_no}</div><div><strong>状态：</strong>${order.status}</div><div><strong>桌号：</strong>${order.table_no || ''}</div><div><strong>总价：</strong>￥${order.total}</div><div><strong>时间：</strong>${order.created_at || ''}</div><div style="margin-top:12px"><strong>订单明细：</strong></div>${items || '<div class="panel" style="margin-top:8px;background:#0f172a">暂无明细</div>'}</div>`; }
+function loadOrders(){ const tableNo = currentTable(); localStorage.setItem('table_no', tableNo); document.getElementById('tableLabel').textContent = tableNo + '号桌'; const orders = getOrders().filter(order => String(order.table_no || '') === String(tableNo)); document.getElementById('orders').innerHTML = orders.length ? orders.map(renderOrder).join('') : `<div class="panel">${tableNo}号桌暂无订单</div>`; }
+syncTable();
+loadOrders();
+</script>
+</body>
+</html>

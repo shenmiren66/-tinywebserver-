@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>菜单</title>
+    <style>
+        body{font-family:system-ui,sans-serif;margin:0;background:#fff7ed;color:#7c2d12}
+        .wrap{max-width:1100px;margin:0 auto;padding:24px}
+        .card{background:#fff;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 10px 30px rgba(124,45,18,.08)}
+        .btn{display:inline-block;padding:10px 14px;border-radius:12px;background:#ea580c;color:#fff;text-decoration:none;font-weight:700;border:none;cursor:pointer}
+        .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+        .dish{border:1px solid #fed7aa;border-radius:16px;padding:14px}
+        .muted{color:#9a3412}
+        input{padding:8px 10px;border:1px solid #fdba74;border-radius:10px;width:90px}
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>用户点菜界面</h1>
+    <div class="card">
+        <label>选择桌号：</label>
+        <select id="tableNo" onchange="changeTable()" style="padding:10px;border-radius:10px;border:1px solid #fdba74;background:#fff;color:#7c2d12">
+            <option value="1">1号桌</option><option value="2">2号桌</option><option value="3">3号桌</option><option value="4">4号桌</option><option value="5">5号桌</option>
+            <option value="6">6号桌</option><option value="7">7号桌</option><option value="8">8号桌</option><option value="9">9号桌</option><option value="10">10号桌</option>
+        </select>
+        <span style="margin-left:12px">当前桌号：<strong id="tableLabel">1号桌</strong></span>
+    </div>
+    <div class="card">
+        <button class="btn" onclick="loadMenu()">刷新菜单</button>
+        <button class="btn" onclick="submitOrder()" style="margin-left:8px;background:#0f766e">提交订单</button>
+        <button class="btn" onclick="goOrders()" style="margin-left:8px;background:#334155">去订单界面</button>
+        <div id="status" class="muted" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+        <h2 style="margin-top:0">已选菜品</h2>
+        <div id="cartItems" class="grid"></div>
+        <div style="margin-top:12px"><strong>合计：</strong><span id="cartTotal">0</span></div>
+    </div>
+    <div id="menu" class="grid"></div>
+</div>
+<script>
+const userId = 1;
+const DEFAULT_DISHES = [
+  { id: 1, category_id: 1, name: '宫保鸡丁', price: 28.00, status: 1 },
+  { id: 2, category_id: 1, name: '鱼香肉丝', price: 26.00, status: 1 },
+  { id: 3, category_id: 2, name: '拍黄瓜', price: 12.00, status: 1 },
+  { id: 4, category_id: 3, name: '可乐', price: 5.00, status: 1 }
+];
+function getDishes(){
+  try {
+    const saved = JSON.parse(localStorage.getItem('admin_dishes') || '[]');
+    return saved.length ? saved : DEFAULT_DISHES;
+  } catch(e){ return DEFAULT_DISHES; }
+}
+function syncTableSelect(){ const t = currentTable(); document.getElementById('tableNo').value = t; document.getElementById('tableLabel').textContent = t + '号桌'; }
+function currentTable(){ return localStorage.getItem('table_no') || '1'; }
+function getSelectedItems(){ try { return JSON.parse(localStorage.getItem('selected_items') || '[]'); } catch(e){ return []; } }
+function currentSelectedItems(){ return getSelectedItems(); }
+function saveSelectedItems(items){ localStorage.setItem('selected_items', JSON.stringify(items)); }
+function changeTable(){ localStorage.setItem('table_no', document.getElementById('tableNo').value); syncTableSelect(); renderSelectedItems(); }
+function goOrders(){ window.location.href = '/order.html'; }
+async function loadCart(){ renderSelectedItems(); }
+function renderSelectedItems(){
+  const items = getSelectedItems();
+  const menu = document.getElementById('cartItems');
+  const total = document.getElementById('cartTotal');
+  if (!items.length){ menu.innerHTML = '<div class="muted">还没有点菜</div>'; total.textContent = '0'; return; }
+  menu.innerHTML = items.map(i => `<div class="dish"><div>${i.name} x ${i.qty} = ￥${i.subtotal}</div><button class="btn" style="margin-top:8px;background:#dc2626" onclick="removeItem(${i.id})">删除</button></div>`).join('');
+  total.textContent = items.reduce((s,i)=>s + (Number(i.subtotal)||0), 0).toFixed(2);
+}
+function removeItem(dishId){
+  const items = getSelectedItems().filter(i => Number(i.id) !== Number(dishId));
+  saveSelectedItems(items);
+  renderSelectedItems();
+}
+function getOrders(){ try { return JSON.parse(localStorage.getItem('local_orders') || '[]'); } catch(e){ return []; } }
+function saveOrders(orders){ localStorage.setItem('local_orders', JSON.stringify(orders)); }
+async function submitOrder(){
+  const tableNo = currentTable();
+  const items = getSelectedItems();
+  if (!items.length){ alert('还没有点菜'); return; }
+  const order = { id: Date.now(), order_no: 'ORD' + Date.now(), status: 'created', total: items.reduce((s,i)=>s + (Number(i.subtotal)||0), 0), table_no: tableNo, created_at: new Date().toISOString().slice(0,19).replace('T',' '), items };
+  const orders = getOrders();
+  orders.unshift(order);
+  saveOrders(orders);
+  saveSelectedItems([]);
+  renderSelectedItems();
+  alert('订单已提交：' + order.order_no);
+  window.location.href = '/order.html';
+}
+async function loadMenu(){
+  const tableNo = currentTable();
+  syncTableSelect();
+  document.title = `用户点菜界面 - ${tableNo}号桌`;
+  const menu = document.getElementById('menu');
+  const status = document.getElementById('status');
+  const dishes = getDishes().filter(d => Number(d.status) === 1);
+  status.textContent = `共 ${dishes.length} 道菜`;
+  menu.innerHTML = dishes.map(d => `
+    <div class="dish">
+      <h3>${d.name}</h3>
+      <div class="muted">分类ID ${d.category_id}</div>
+      <div>￥${Number(d.price).toFixed(2)}</div>
+      <div class="muted">状态 ${d.status}</div>
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+        <input id="qty-${d.id}" type="number" min="1" value="1" />
+        <button class="btn" onclick="addCart(${d.id})">加入购物车</button>
+      </div>
+    </div>`).join('') || '<div class="card">当前暂无可选菜品</div>';
+  loadCart();
+}
+async function addCart(id){
+  const qty = Number(document.getElementById(`qty-${id}`).value || 1);
+  const data = getDishes();
+  const dish = data.find(d => Number(d.id) === Number(id));
+  if (!dish){ alert('菜品不存在'); return; }
+  const items = getSelectedItems();
+  const idx = items.findIndex(i => Number(i.id) === Number(id));
+  const subtotal = Number(dish.price) * qty;
+  if (idx >= 0) items[idx].qty += qty, items[idx].subtotal = Number(dish.price) * items[idx].qty;
+  else items.push({ id: Number(dish.id), name: dish.name, qty, price: Number(dish.price), subtotal });
+  saveSelectedItems(items);
+  renderSelectedItems();
+  alert('已加入已选菜品');
+}
+loadMenu();
+</script>
+</body>
+</html>

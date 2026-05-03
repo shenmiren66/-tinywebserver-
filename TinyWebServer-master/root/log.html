@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>点菜入口</title>
+    <style>
+        body{font-family:system-ui,sans-serif;margin:0;background:linear-gradient(135deg,#0f172a,#1e293b);color:#e2e8f0}
+        .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+        .card{width:min(460px,100%);background:rgba(15,23,42,.82);border:1px solid rgba(148,163,184,.25);border-radius:24px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+        h1{margin:0 0 18px;font-size:30px}
+        select,button{width:100%;box-sizing:border-box;padding:14px 16px;border-radius:14px;border:none;font-size:16px}
+        select{background:#e2e8f0;color:#0f172a;margin-bottom:12px}
+        button{background:linear-gradient(135deg,#38bdf8,#2563eb);color:#fff;font-weight:700;cursor:pointer;margin-top:8px}
+        .sub{margin-top:14px;color:#cbd5e1;line-height:1.6}
+    </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>选择桌号进入点菜</h1>
+    <select id="tableNo"></select>
+    <button type="button" onclick="enterTable()">进入点菜界面</button>
+    <div class="sub">这里仅用于进入点菜界面，不再提供登录注册。</div>
+  </div>
+</div>
+<script>
+async function loadTables(){
+  const tables = Array.from({length: 10}, (_, i) => String(i + 1));
+  const select = document.getElementById('tableNo');
+  select.innerHTML = tables.map(t => `<option value="${t}">${t}号桌</option>`).join('');
+}
+function enterTable(){
+  const tableNo = document.getElementById('tableNo').value;
+  localStorage.setItem('table_no', tableNo);
+  window.location.href = '/menu.html?table_no=' + encodeURIComponent(tableNo);
+}
+loadTables();
+</script>
+</body>
+</html>
+
